@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: open-sre
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: open-sre
+      app.kubernetes.io/managed-by: kustomize
+
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - configmap.yaml
+  - secret.yaml
+  - deployment.yaml
+  - service.yaml
+
+images:
+  - name: open-sre
+    newName: docker.io/seanteeling/open-sre
+    newTag: latest

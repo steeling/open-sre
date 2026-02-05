@@ -1,0 +1,41 @@
+services:
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      # Mount source code for hot reload
+      - ./src:/app/src:ro
+      - ./agents:/app/agents:ro
+      # Mount kubeconfig for kubectl access
+      - ${HOME}/.kube:/home/appuser/.kube:ro
+      # Mount azure config for az cli (optional)
+      - ${HOME}/.azure:/home/appuser/.azure:ro
+    environment:
+      - PYTHONPATH=/app/src
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=DEBUG
+      - KUBECONFIG=/home/appuser/.kube/config
+      # LLM configuration — values come from .env file
+      - OPEN_SRE_DEFAULT_MODEL=${OPEN_SRE_DEFAULT_MODEL}
+      - OPEN_SRE_LLM_API_KEY=${OPEN_SRE_LLM_API_KEY}
+      - OPEN_SRE_LLM_API_BASE=${OPEN_SRE_LLM_API_BASE}
+      - OPENAI_API_KEY=${OPEN_SRE_LLM_API_KEY}
+      - OPENAI_API_BASE=${OPEN_SRE_LLM_API_BASE}
+    command:
+      - uvicorn
+      - open_sre.main:app
+      - --host=0.0.0.0
+      - --port=8080
+      - --reload
+      - --reload-dir=/app/src
+      - --reload-dir=/app/agents
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped

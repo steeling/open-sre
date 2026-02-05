@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open SRE Agent</title>
+    <style>
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-tertiary: #0f3460;
+            --text-primary: #e8e8e8;
+            --text-secondary: #a0a0a0;
+            --accent: #00d9ff;
+            --accent-dim: #0099b3;
+            --success: #00ff88;
+            --warning: #ffaa00;
+            --error: #ff4757;
+            --tool-bg: #1e3a5f;
+            --command-bg: #2d1b4e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: var(--bg-secondary);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--bg-tertiary);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        header h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        header .status {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+        }
+
+        .status-dot.disconnected {
+            background: var(--error);
+        }
+
+        .status-dot.working {
+            background: var(--warning);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem 2rem;
+        }
+
+        .message {
+            margin-bottom: 1.5rem;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .message.user .content {
+            background: var(--bg-tertiary);
+            padding: 0.75rem 1rem;
+            border-radius: 1rem 1rem 0.25rem 1rem;
+            max-width: 70%;
+        }
+
+        .message.agent .content {
+            background: var(--bg-secondary);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            border-left: 3px solid var(--accent);
+        }
+
+        .agent-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+            font-size: 0.75rem;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .agent-header .icon {
+            font-size: 1rem;
+        }
+
+        .event {
+            margin: 0.5rem 0;
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+        }
+
+        .event.text {
+            color: var(--text-primary);
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .event.tool {
+            background: var(--tool-bg);
+            border-left: 2px solid var(--warning);
+            font-size: 0.875rem;
+        }
+
+        .event.tool .tool-header {
+            color: var(--warning);
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .event.tool .tool-input {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .event.tool .tool-output {
+            background: rgba(0,0,0,0.3);
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 0.75rem;
+            white-space: pre-wrap;
+            color: var(--text-secondary);
+        }
+
+        .event.command {
+            background: var(--command-bg);
+            border-left: 2px solid var(--accent);
+            padding: 0.75rem;
+        }
+
+        .event.command .command-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--accent);
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .event.command .command-text {
+            background: rgba(0,0,0,0.4);
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            font-family: inherit;
+            margin-bottom: 0.5rem;
+        }
+
+        .event.command .command-explanation {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .risk-badge {
+            font-size: 0.7rem;
+            padding: 0.15rem 0.4rem;
+            border-radius: 0.25rem;
+            text-transform: uppercase;
+        }
+
+        .risk-badge.low { background: var(--success); color: #000; }
+        .risk-badge.medium { background: var(--warning); color: #000; }
+        .risk-badge.high { background: var(--error); color: #fff; }
+
+        .sub-agent {
+            margin-left: 1.5rem;
+            padding-left: 1rem;
+            border-left: 1px dashed var(--bg-tertiary);
+        }
+
+        .sub-agent .agent-header {
+            color: var(--text-secondary);
+        }
+
+        .input-area {
+            background: var(--bg-secondary);
+            padding: 1rem 2rem;
+            border-top: 1px solid var(--bg-tertiary);
+        }
+
+        .input-container {
+            display: flex;
+            gap: 0.75rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .input-container input {
+            flex: 1;
+            background: var(--bg-primary);
+            border: 1px solid var(--bg-tertiary);
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.95rem;
+        }
+
+        .input-container input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .input-container input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .input-container button {
+            background: var(--accent);
+            color: var(--bg-primary);
+            border: none;
+            border-radius: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            font-family: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .input-container button:hover {
+            background: var(--accent-dim);
+        }
+
+        .input-container button:disabled {
+            background: var(--bg-tertiary);
+            cursor: not-allowed;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        .empty-state .icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        .empty-state h2 {
+            font-size: 1.25rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .empty-state p {
+            font-size: 0.9rem;
+        }
+
+        .typing-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .typing-indicator .dots {
+            display: inline-flex;
+            gap: 0.25rem;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: bounce 1.4s ease-in-out infinite;
+        }
+
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-4px); }
+        }
+
+        .streaming-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.25rem 0.5rem;
+            margin-top: 0.5rem;
+            color: var(--accent);
+            font-size: 0.75rem;
+            background: rgba(0, 217, 255, 0.1);
+            border-radius: 0.25rem;
+            animation: pulse-bg 1.5s ease-in-out infinite;
+        }
+
+        .streaming-indicator .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse-bg {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        /* Tab navigation */
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-left: 2rem;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: 1px solid var(--bg-tertiary);
+            color: var(--text-secondary);
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.25rem;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover {
+            border-color: var(--accent-dim);
+            color: var(--text-primary);
+        }
+
+        .tab-btn.active {
+            background: var(--bg-tertiary);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* Debug panel */
+        .debug-panel {
+            display: none;
+            flex: 1;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        .debug-panel.active {
+            display: flex;
+        }
+
+        .debug-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--bg-tertiary);
+        }
+
+        .debug-header h3 {
+            font-size: 0.875rem;
+            color: var(--accent);
+        }
+
+        .debug-session-id {
+            flex: 1;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            font-family: monospace;
+            margin-left: 1rem;
+        }
+
+        .debug-clear-btn {
+            background: var(--bg-tertiary);
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-family: inherit;
+        }
+
+        .debug-clear-btn:hover {
+            color: var(--error);
+        }
+
+        .debug-requests {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.5rem;
+        }
+
+        .debug-request {
+            background: var(--bg-secondary);
+            border-radius: 0.25rem;
+            margin-bottom: 0.5rem;
+            font-size: 0.75rem;
+            border: 1px solid var(--bg-tertiary);
+        }
+
+        .debug-request-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem;
+            cursor: pointer;
+            border-bottom: 1px solid var(--bg-tertiary);
+        }
+
+        .debug-request-header:hover {
+            background: var(--bg-tertiary);
+        }
+
+        .debug-method {
+            background: var(--accent-dim);
+            color: var(--text-primary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 0.15rem;
+            font-weight: 600;
+        }
+
+        .debug-url {
+            color: var(--text-primary);
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .debug-status {
+            padding: 0.15rem 0.4rem;
+            border-radius: 0.15rem;
+            font-weight: 600;
+        }
+
+        .debug-status.success { background: var(--success); color: #000; }
+        .debug-status.error { background: var(--error); color: #fff; }
+        .debug-status.pending { background: var(--warning); color: #000; }
+
+        .debug-time {
+            color: var(--text-secondary);
+        }
+
+        .debug-request-body {
+            display: none;
+            padding: 0.5rem;
+            border-top: 1px solid var(--bg-tertiary);
+        }
+
+        .debug-request-body.expanded {
+            display: block;
+        }
+
+        .debug-section {
+            margin-bottom: 0.5rem;
+        }
+
+        .debug-section-title {
+            color: var(--accent);
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .debug-section pre {
+            background: rgba(0,0,0,0.3);
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .chat-panel {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-panel:not(.active) {
+            display: none;
+        }
+
+        /* Logs Panel */
+        .logs-panel {
+            display: none;
+            flex: 1;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        .logs-panel.active {
+            display: flex;
+        }
+
+        .logs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--bg-tertiary);
+            gap: 1rem;
+        }
+
+        .logs-header h3 {
+            font-size: 0.875rem;
+            color: var(--accent);
+        }
+
+        .logs-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logs-controls select {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--bg-tertiary);
+            color: var(--text-primary);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-family: inherit;
+        }
+
+        .auto-refresh-label {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        .auto-refresh-label input {
+            cursor: pointer;
+        }
+
+        .logs-refresh-btn {
+            background: var(--bg-tertiary);
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-family: inherit;
+        }
+
+        .logs-refresh-btn:hover {
+            color: var(--accent);
+        }
+
+        .logs-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.5rem;
+            font-size: 0.75rem;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+        }
+
+        .log-entry {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.25rem 0.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .log-entry:hover {
+            background: var(--bg-secondary);
+        }
+
+        .log-timestamp {
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .log-level {
+            font-weight: 600;
+            min-width: 60px;
+        }
+
+        .log-level.DEBUG { color: var(--text-secondary); }
+        .log-level.INFO { color: var(--accent); }
+        .log-level.WARNING { color: var(--warning); }
+        .log-level.ERROR { color: var(--error); }
+
+        .log-logger {
+            color: var(--accent-dim);
+            min-width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .log-message {
+            color: var(--text-primary);
+            flex: 1;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>⚡ Open SRE Agent</h1>
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="chat">Chat</button>
+            <button class="tab-btn" data-tab="debug">Debug</button>
+            <button class="tab-btn" data-tab="logs">Logs</button>
+        </div>
+        <div class="status">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Ready</span>
+        </div>
+    </header>
+
+    <main>
+        <!-- Chat Panel -->
+        <div class="chat-panel active" id="chatPanel">
+            <div class="messages" id="messages">
+                <div class="empty-state" id="emptyState">
+                    <div class="icon">🔍</div>
+                    <h2>Ask the SRE Agent</h2>
+                    <p>Describe an issue or ask about your Kubernetes cluster</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Debug Panel -->
+        <div class="debug-panel" id="debugPanel">
+            <div class="debug-header">
+                <h3>Network Requests</h3>
+                <span class="debug-session-id" id="debugSessionId"></span>
+                <button class="debug-clear-btn" id="clearDebug">Clear</button>
+            </div>
+            <div class="debug-requests" id="debugRequests"></div>
+        </div>
+
+        <!-- Logs Panel -->
+        <div class="logs-panel" id="logsPanel">
+            <div class="logs-header">
+                <h3>Server Logs</h3>
+                <div class="logs-controls">
+                    <select id="logLevelFilter">
+                        <option value="">All Levels</option>
+                        <option value="DEBUG">DEBUG</option>
+                        <option value="INFO">INFO</option>
+                        <option value="WARNING">WARNING</option>
+                        <option value="ERROR">ERROR</option>
+                    </select>
+                    <label class="auto-refresh-label">
+                        <input type="checkbox" id="logsAutoRefresh" checked>
+                        Auto-refresh
+                    </label>
+                    <button class="logs-refresh-btn" id="refreshLogs">Refresh</button>
+                </div>
+            </div>
+            <div class="logs-container" id="logsContainer"></div>
+        </div>
+    </main>
+
+    <div class="input-area">
+        <div class="input-container">
+            <input 
+                type="text" 
+                id="messageInput" 
+                placeholder="e.g., Why is my pod crashing? What's using the most memory?"
+                autocomplete="off"
+            >
+            <button id="sendButton">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+        const messagesEl = document.getElementById('messages');
+        const emptyState = document.getElementById('emptyState');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const chatPanel = document.getElementById('chatPanel');
+        const debugPanel = document.getElementById('debugPanel');
+        const debugRequests = document.getElementById('debugRequests');
+        const clearDebugBtn = document.getElementById('clearDebug');
+        const debugSessionId = document.getElementById('debugSessionId');
+        const logsPanel = document.getElementById('logsPanel');
+        const logsContainer = document.getElementById('logsContainer');
+        const logLevelFilter = document.getElementById('logLevelFilter');
+        const logsAutoRefresh = document.getElementById('logsAutoRefresh');
+        const refreshLogsBtn = document.getElementById('refreshLogs');
+
+        let isWorking = false;
+        let sessionId = crypto.randomUUID();
+        let debugLogs = [];
+        let logsRefreshInterval = null;
+
+        // Remote console logging - sends browser console logs to server for debugging
+        const _consoleBuf = [];
+        let _consoleFlushTimer = null;
+        function clog(...args) {
+            const entry = { ts: new Date().toISOString(), args: args.map(a => {
+                try { return typeof a === 'string' ? a : JSON.stringify(a); }
+                catch { return String(a); }
+            })};
+            console.log(...args);
+            _consoleBuf.push(entry);
+            if (!_consoleFlushTimer) {
+                _consoleFlushTimer = setTimeout(() => {
+                    const batch = _consoleBuf.splice(0);
+                    _consoleFlushTimer = null;
+                    fetch('/api/console', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(batch)
+                    }).catch(() => {});
+                }, 200);
+            }
+        }
+
+        // Show session ID in debug panel
+        debugSessionId.textContent = `Session: ${sessionId}`;
+
+        // Tab switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                
+                const tab = btn.dataset.tab;
+                chatPanel.classList.toggle('active', tab === 'chat');
+                debugPanel.classList.toggle('active', tab === 'debug');
+                logsPanel.classList.toggle('active', tab === 'logs');
+                
+                // Start/stop logs auto-refresh based on tab
+                if (tab === 'logs' && logsAutoRefresh.checked) {
+                    startLogsAutoRefresh();
+                    fetchLogs(); // Immediate fetch
+                } else {
+                    stopLogsAutoRefresh();
+                }
+            });
+        });
+
+        // Logs functionality
+        async function fetchLogs() {
+            try {
+                const level = logLevelFilter.value;
+                const url = `${API_BASE}/api/logs?limit=200${level ? '&level=' + level : ''}`;
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Failed to fetch logs');
+                const data = await response.json();
+                renderLogs(data.logs || []);
+            } catch (error) {
+                logsContainer.innerHTML = `<div class="log-entry"><span class="log-message" style="color: var(--error);">Error fetching logs: ${error.message}</span></div>`;
+            }
+        }
+
+        function renderLogs(logs) {
+            const wasAtBottom = logsContainer.scrollTop + logsContainer.clientHeight >= logsContainer.scrollHeight - 10;
+            
+            logsContainer.innerHTML = logs.map(log => `
+                <div class="log-entry">
+                    <span class="log-timestamp">${log.timestamp}</span>
+                    <span class="log-level ${log.level}">${log.level}</span>
+                    <span class="log-logger">${log.logger}</span>
+                    <span class="log-message">${escapeHtml(log.message)}</span>
+                </div>
+            `).join('');
+            
+            // Auto-scroll to bottom if user was at bottom
+            if (wasAtBottom) {
+                logsContainer.scrollTop = logsContainer.scrollHeight;
+            }
+        }
+
+        function startLogsAutoRefresh() {
+            if (logsRefreshInterval) return;
+            logsRefreshInterval = setInterval(fetchLogs, 2000);
+        }
+
+        function stopLogsAutoRefresh() {
+            if (logsRefreshInterval) {
+                clearInterval(logsRefreshInterval);
+                logsRefreshInterval = null;
+            }
+        }
+
+        // Logs event listeners
+        refreshLogsBtn.addEventListener('click', fetchLogs);
+        logLevelFilter.addEventListener('change', fetchLogs);
+        logsAutoRefresh.addEventListener('change', () => {
+            if (logsAutoRefresh.checked && logsPanel.classList.contains('active')) {
+                startLogsAutoRefresh();
+            } else {
+                stopLogsAutoRefresh();
+            }
+        });
+
+        // Clear debug logs
+        clearDebugBtn.addEventListener('click', () => {
+            debugLogs = [];
+            debugRequests.innerHTML = '';
+        });
+
+        // Debug logging
+        function logRequest(method, url, requestBody, status, responseChunks, duration) {
+            const entry = {
+                id: Date.now(),
+                method,
+                url,
+                requestBody,
+                status,
+                responseChunks,
+                duration,
+                timestamp: new Date().toLocaleTimeString()
+            };
+            debugLogs.push(entry);
+            renderDebugEntry(entry);
+        }
+
+        function renderDebugEntry(entry) {
+            const statusClass = entry.status === 'pending' ? 'pending' : 
+                               (entry.status >= 200 && entry.status < 300) ? 'success' : 'error';
+            
+            const div = document.createElement('div');
+            div.className = 'debug-request';
+            div.id = `debug-${entry.id}`;
+            div.innerHTML = `
+                <div class="debug-request-header" onclick="toggleDebugBody(${entry.id})">
+                    <span class="debug-method">${entry.method}</span>
+                    <span class="debug-url">${entry.url}</span>
+                    <span class="debug-status ${statusClass}">${entry.status}</span>
+                    <span class="debug-time">${entry.duration || '...'}</span>
+                </div>
+                <div class="debug-request-body expanded" id="debug-body-${entry.id}">
+                    <div class="debug-section">
+                        <div class="debug-section-title">📤 Request Body</div>
+                        <pre>${JSON.stringify(entry.requestBody, null, 2)}</pre>
+                    </div>
+                    <div class="debug-section">
+                        <div class="debug-section-title">📥 Response (${entry.responseChunks?.length || 0} chunks)</div>
+                        <pre>${entry.responseChunks?.map(c => JSON.stringify(c, null, 2)).join('\n---\n') || 'Streaming...'}</pre>
+                    </div>
+                </div>
+            `;
+            debugRequests.insertBefore(div, debugRequests.firstChild);
+        }
+
+        function updateDebugEntry(id, updates) {
+            const entry = debugLogs.find(e => e.id === id);
+            if (entry) {
+                Object.assign(entry, updates);
+                const div = document.getElementById(`debug-${id}`);
+                if (div) {
+                    const statusClass = entry.status === 'pending' ? 'pending' : 
+                                       (entry.status >= 200 && entry.status < 300) ? 'success' : 'error';
+                    div.querySelector('.debug-status').className = `debug-status ${statusClass}`;
+                    div.querySelector('.debug-status').textContent = entry.status;
+                    div.querySelector('.debug-time').textContent = entry.duration || '';
+                    
+                    // Update response section
+                    const responseSection = div.querySelectorAll('.debug-section')[1];
+                    responseSection.querySelector('.debug-section-title').textContent = 
+                        `📥 Response (${entry.responseChunks?.length || 0} chunks)`;
+                    responseSection.querySelector('pre').textContent = 
+                        entry.responseChunks?.map(c => JSON.stringify(c, null, 2)).join('\n---\n') || '';
+                }
+            }
+        }
+
+        window.toggleDebugBody = function(id) {
+            const body = document.getElementById(`debug-body-${id}`);
+            if (body) body.classList.toggle('expanded');
+        };
+
+        function setStatus(status) {
+            statusDot.className = 'status-dot ' + status;
+            switch(status) {
+                case 'working':
+                    statusText.textContent = 'Working...';
+                    break;
+                case 'disconnected':
+                    statusText.textContent = 'Disconnected';
+                    break;
+                default:
+                    statusText.textContent = 'Ready';
+            }
+        }
+
+        function addUserMessage(text) {
+            if (emptyState) emptyState.remove();
+            
+            const msg = document.createElement('div');
+            msg.className = 'message user';
+            msg.innerHTML = `<div class="content">${escapeHtml(text)}</div>`;
+            messagesEl.appendChild(msg);
+            scrollToBottom();
+        }
+
+        function createAgentMessage() {
+            if (emptyState) emptyState.remove();
+            
+            const msg = document.createElement('div');
+            msg.className = 'message agent';
+            msg.innerHTML = `
+                <div class="content">
+                    <div class="agent-header">
+                        <span class="icon">🤖</span>
+                        <span>Orchestrator</span>
+                    </div>
+                    <div class="events"></div>
+                </div>
+            `;
+            messagesEl.appendChild(msg);
+            scrollToBottom();
+            return msg.querySelector('.events');
+        }
+
+        function addTextEvent(container, text) {
+            clog('[Chat] addTextEvent:', text.substring(0, 50) + '...');
+            // Temporarily remove streaming indicator so new content goes before it
+            const streamingIndicator = document.getElementById('streamingIndicator');
+            if (streamingIndicator) streamingIndicator.remove();
+            
+            // Check if last event is text, if so append to it
+            const lastEvent = container.querySelector('.event.text:last-child');
+            if (lastEvent) {
+                lastEvent.textContent += text;
+            } else {
+                const event = document.createElement('div');
+                event.className = 'event text';
+                event.textContent = text;
+                container.appendChild(event);
+            }
+            
+            // Re-add streaming indicator at the end if it was present
+            if (streamingIndicator) container.appendChild(streamingIndicator);
+            scrollToBottom();
+        }
+
+        function addToolEvent(container, toolName, input, output) {
+            // Temporarily remove streaming indicator
+            const streamingIndicator = document.getElementById('streamingIndicator');
+            if (streamingIndicator) streamingIndicator.remove();
+            
+            const event = document.createElement('div');
+            event.className = 'event tool';
+            event.innerHTML = `
+                <div class="tool-header">🔧 ${escapeHtml(toolName)}</div>
+                <div class="tool-input">${escapeHtml(input)}</div>
+                <div class="tool-output">${escapeHtml(output)}</div>
+            `;
+            container.appendChild(event);
+            
+            // Re-add streaming indicator
+            if (streamingIndicator) container.appendChild(streamingIndicator);
+            scrollToBottom();
+        }
+
+        function addCommandEvent(container, command, explanation, riskLevel) {
+            // Temporarily remove streaming indicator
+            const streamingIndicator = document.getElementById('streamingIndicator');
+            if (streamingIndicator) streamingIndicator.remove();
+            
+            const riskClass = riskLevel.replace('RISK_LEVEL_', '').toLowerCase();
+            const event = document.createElement('div');
+            event.className = 'event command';
+            event.innerHTML = `
+                <div class="command-header">
+                    💡 Suggested Command
+                    <span class="risk-badge ${riskClass}">${riskClass}</span>
+                </div>
+                <div class="command-text">${escapeHtml(command)}</div>
+                <div class="command-explanation">${escapeHtml(explanation)}</div>
+            `;
+            container.appendChild(event);
+            
+            // Re-add streaming indicator
+            if (streamingIndicator) container.appendChild(streamingIndicator);
+            scrollToBottom();
+        }
+
+        function addTypingIndicator(container) {
+            const indicator = document.createElement('div');
+            indicator.className = 'typing-indicator';
+            indicator.id = 'typingIndicator';
+            indicator.innerHTML = 'Thinking<div class="dots"><span></span><span></span><span></span></div>';
+            container.appendChild(indicator);
+            scrollToBottom();
+        }
+
+        function addStreamingIndicator(container) {
+            // Remove any existing streaming indicator first
+            removeStreamingIndicator();
+            const indicator = document.createElement('div');
+            indicator.className = 'streaming-indicator';
+            indicator.id = 'streamingIndicator';
+            indicator.innerHTML = '<div class="pulse-dot"></div> Streaming response...';
+            container.appendChild(indicator);
+            scrollToBottom();
+        }
+
+        function removeStreamingIndicator() {
+            const indicator = document.getElementById('streamingIndicator');
+            if (indicator) indicator.remove();
+        }
+
+        function removeTypingIndicator() {
+            const indicator = document.getElementById('typingIndicator');
+            if (indicator) indicator.remove();
+        }
+
+        function scrollToBottom() {
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message || isWorking) return;
+
+            clog('[Chat] Starting message:', message);
+
+            isWorking = true;
+            sendButton.disabled = true;
+            messageInput.value = '';
+            setStatus('working');
+
+            addUserMessage(message);
+            const eventsContainer = createAgentMessage();
+            clog('[Chat] Created events container:', eventsContainer);
+            addTypingIndicator(eventsContainer);
+
+            const requestBody = { message: message, session_id: sessionId };
+            const requestUrl = `${API_BASE}/sre.v1.AgentService/Chat`;
+            const debugId = Date.now();
+            const startTime = performance.now();
+            const responseChunks = [];
+
+            // Log request start
+            logRequest('POST', requestUrl, requestBody, 'pending', responseChunks, null);
+
+            try {
+                const response = await fetch(requestUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+
+                if (!response.ok) {
+                    removeTypingIndicator();
+                    updateDebugEntry(debugId, { 
+                        status: response.status, 
+                        duration: `${Math.round(performance.now() - startTime)}ms` 
+                    });
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+                let firstChunkReceived = false;
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) {
+                        clog('[Chat] Stream complete');
+                        break;
+                    }
+
+                    // Remove typing indicator on first data chunk, add streaming indicator
+                    if (!firstChunkReceived) {
+                        firstChunkReceived = true;
+                        clog('[Chat] First chunk received');
+                        removeTypingIndicator();
+                        addStreamingIndicator(eventsContainer);
+                    }
+
+                    buffer += decoder.decode(value, { stream: true });
+                    
+                    // Parse newline-delimited JSON (Connect streaming format)
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        try {
+                            const data = JSON.parse(line);
+                            clog('[Chat] Parsed chunk:', data);
+                            responseChunks.push(data);
+                            handleEvent(eventsContainer, data);
+                        } catch (e) {
+                            console.warn('[Chat] Failed to parse:', line, e);
+                        }
+                    }
+                }
+
+                // Handle remaining buffer
+                if (buffer.trim()) {
+                    try {
+                        const data = JSON.parse(buffer);
+                        responseChunks.push(data);
+                        handleEvent(eventsContainer, data);
+                    } catch (e) {}
+                }
+
+                // Remove streaming indicator when done
+                removeStreamingIndicator();
+
+                // Update debug with success
+                updateDebugEntry(debugId, { 
+                    status: 200, 
+                    responseChunks,
+                    duration: `${Math.round(performance.now() - startTime)}ms` 
+                });
+
+            } catch (error) {
+                removeTypingIndicator();
+                removeStreamingIndicator();
+                addTextEvent(eventsContainer, `Error: ${error.message}`);
+                setStatus('disconnected');
+                
+                // Update debug with error
+                updateDebugEntry(debugId, { 
+                    status: 'ERR', 
+                    responseChunks: [{ error: error.message }],
+                    duration: `${Math.round(performance.now() - startTime)}ms` 
+                });
+            }
+
+            isWorking = false;
+            sendButton.disabled = false;
+            setStatus('');
+        }
+
+        function handleEvent(container, data) {
+            clog('[Chat] handleEvent called, container valid:', !!container, 'container.isConnected:', container?.isConnected, 'data:', data);
+            if (!container || !container.isConnected) {
+                console.error('[Chat] Container is detached from DOM!');
+                return;
+            }
+            if (data.text) {
+                addTextEvent(container, data.text);
+            } else if (data.tool_invocation || data.toolInvocation) {
+                const tool = data.tool_invocation || data.toolInvocation;
+                addToolEvent(container, tool.tool_name || tool.toolName, tool.input, tool.output);
+            } else if (data.suggested_command || data.suggestedCommand) {
+                const cmd = data.suggested_command || data.suggestedCommand;
+                addCommandEvent(container, cmd.command, cmd.explanation, cmd.risk_level || cmd.riskLevel || 'RISK_LEVEL_LOW');
+            }
+        }
+
+        // Event listeners
+        sendButton.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        // Focus input on load
+        messageInput.focus();
+
+        // Health check
+        async function checkHealth() {
+            try {
+                const res = await fetch(`${API_BASE}/health`);
+                if (res.ok) {
+                    setStatus('');
+                } else {
+                    setStatus('disconnected');
+                }
+            } catch {
+                setStatus('disconnected');
+            }
+        }
+
+        checkHealth();
+        setInterval(checkHealth, 30000);
+    </script>
+</body>
+</html>

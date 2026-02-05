@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: open-sre
+  namespace: open-sre
+  labels:
+    app.kubernetes.io/name: open-sre
+    app.kubernetes.io/component: server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: open-sre
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: open-sre
+        app.kubernetes.io/component: server
+    spec:
+      serviceAccountName: open-sre
+      containers:
+        - name: open-sre
+          image: open-sre:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: PYTHONPATH
+              value: /app/src
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: open-sre-config
+                  key: log-level
+            - name: OPEN_SRE_LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: open-sre-secrets
+                  key: llm-api-key
+            - name: OPEN_SRE_LLM_API_BASE
+              valueFrom:
+                configMapKeyRef:
+                  name: open-sre-config
+                  key: llm-api-base
+            - name: OPEN_SRE_DEFAULT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: open-sre-config
+                  key: default-model
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: open-sre-secrets
+                  key: llm-api-key
+            - name: OPENAI_API_BASE
+              valueFrom:
+                configMapKeyRef:
+                  name: open-sre-config
+                  key: llm-api-base
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+          securityContext:
+            readOnlyRootFilesystem: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+      securityContext:
+        fsGroup: 1000

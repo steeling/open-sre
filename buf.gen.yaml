@@ -1,0 +1,15 @@
+version: v2
+managed:
+  enabled: true
+plugins:
+  # Generate Python protobuf messages
+  - remote: buf.build/protocolbuffers/python
+    out: src/open_sre/proto
+  
+  # Generate Python type stubs
+  - remote: buf.build/protocolbuffers/pyi
+    out: src/open_sre/proto
+  
+  # Generate Connect-RPC Python code
+  - remote: buf.build/connectrpc/python
+    out: src/open_sre/proto

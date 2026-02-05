@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package sre.v1;
+
+option go_package = "github.com/open-sre/open-sre/proto/sre/v1;srev1";
+
+enum RiskLevel {
+  RISK_LEVEL_UNSPECIFIED = 0;
+  RISK_LEVEL_LOW = 1;
+  RISK_LEVEL_MEDIUM = 2;
+  RISK_LEVEL_HIGH = 3;
+}
+
+message ToolInvocation {
+  string tool_name = 1;
+  string input = 2;
+  string output = 3;
+}
+
+message SuggestedCommand {
+  string command = 1;
+  string explanation = 2;
+  RiskLevel risk_level = 3;
+}

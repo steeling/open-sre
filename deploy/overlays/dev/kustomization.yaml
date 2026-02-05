@@ -1,0 +1,45 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+namePrefix: dev-
+
+labels:
+  - pairs:
+      app.kubernetes.io/environment: dev
+
+# Dev-specific patches
+patches:
+  # Reduce resource limits for local development
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: open-sre
+      spec:
+        template:
+          spec:
+            containers:
+              - name: open-sre
+                resources:
+                  requests:
+                    memory: "128Mi"
+                    cpu: "50m"
+                  limits:
+                    memory: "512Mi"
+                    cpu: "250m"
+
+# Dev-specific ConfigMap values
+configMapGenerator:
+  - name: open-sre-config
+    behavior: merge
+    literals:
+      - log-level=DEBUG
+
+# Use local image for development
+images:
+  - name: open-sre
+    newName: open-sre
+    newTag: dev

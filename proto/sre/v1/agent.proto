@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package sre.v1;
+
+import "sre/v1/types.proto";
+
+option go_package = "github.com/open-sre/open-sre/proto/sre/v1;srev1";
+
+message ChatRequest {
+  string message = 1;
+  optional string session_id = 2;
+}
+
+message ChatResponse {
+  oneof content {
+    string text = 1;
+    ToolInvocation tool_invocation = 2;
+    SuggestedCommand suggested_command = 3;
+  }
+}
+
+message ListAgentsRequest {}
+
+message ListAgentsResponse {
+  repeated string names = 1;
+}
+
+message AgentInfo {
+  string name = 1;
+  string description = 2;
+}
+
+service AgentService {
+  // Chat streams responses from an agent
+  rpc Chat(ChatRequest) returns (stream ChatResponse);
+  
+  // ListAgents returns available agent names
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+}

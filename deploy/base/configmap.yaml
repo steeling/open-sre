@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: open-sre-config
+  namespace: open-sre
+  labels:
+    app.kubernetes.io/name: open-sre
+    app.kubernetes.io/component: config
+data:
+  llm-api-base: "http://enhqe7d4fnfxatg8.fz73.alb.azure.com"
+  default-model: "openai/saturn"
+  log-level: "DEBUG"
